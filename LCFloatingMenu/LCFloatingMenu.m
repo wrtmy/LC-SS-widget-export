@@ -261,6 +261,10 @@ static CGFloat FloatPref(NSString *key,CGFloat def) {
     id v=FMStaged[Pref(key)] ?: [HostDefaults() objectForKey:Pref(key)];
     return v?[v doubleValue]:def;
 }
+// Custom orb long-press duration for opening the task switcher (0.1s - 1.0s).
+static CGFloat FMOrbHoldDuration(void) {
+    return Clamp(FloatPref(@"orbHoldDuration",.35),.1,1.0);
+}
 static NSString *StringPref(NSString *key,NSString *def) {
     id v=FMStaged[Pref(key)] ?: [HostDefaults() objectForKey:Pref(key)];
     return [v isKindOfClass:NSString.class]?v:def;
@@ -2201,6 +2205,7 @@ static void FMPopItems(NSArray<NSDictionary *> *items,NSArray<UIView *> *divider
 - (void)checkAutoLaunchLastAppIfNeeded;
 - (UIView *)switchRowWithTitle:(NSString *)title key:(NSString *)key defaultValue:(BOOL)def tag:(NSInteger)tag;
 - (void)settingHapticSlider:(UIStackView *)s;
+- (void)settingHoldDurationSlider:(UIStackView *)s;
 - (void)hapticSliderReleased:(UISlider *)slider;
 - (void)updateEasterEggSnowEffect;
 - (void)stopEasterEggSnowEffect;
@@ -2976,7 +2981,7 @@ static NSInteger FMUpdateIntervalHours(void) {
         tap.numberOfTapsRequired=2;[button addGestureRecognizer:tap];
     } else [button addTarget:self action:@selector(tapHome) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *hold=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(hold:)];
-    hold.minimumPressDuration=.55;
+    hold.minimumPressDuration=FMOrbHoldDuration();
     if(petForm) {
         hold.delegate=self;
         hold.minimumPressDuration=.22;
@@ -5707,6 +5712,7 @@ static void FMDrawAppIcon(UIView *box,NSDictionary *app,CGFloat size,BOOL curren
         if(rotCard) [s addArrangedSubview:rotCard];
         [self settingHapticSlider:s];
     } else if([category isEqualToString:@"appswitch"]) {
+        [self settingHoldDurationSlider:s];
         UIView *sw4=[self switchRowWithTitle:@"最近打开的 App 置顶" key:@"recentAppsFirst" defaultValue:NO tag:20];
         UIView *sw7=[self switchRowWithTitle:@"启动上次选择的页面" key:@"autoLaunchLastApp" defaultValue:NO tag:26];
         UIView *sw5=[self switchRowWithTitle:@"切换前二次确认" key:@"confirm" defaultValue:YES tag:2];
@@ -5951,6 +5957,15 @@ static void FMDrawAppIcon(UIView *box,NSDictionary *app,CGFloat size,BOOL curren
     UIView *card=FMCreateGroupedCard(@[row],16);
     if(card) [s addArrangedSubview:card];
 }
+- (void)settingHoldDurationSlider:(UIStackView *)s {
+    CGFloat holdDur=FMOrbHoldDuration();
+    UIView *row=[self groupedSliderRowWithTitle:@"长按弹出切换窗口"
+                                      valueText:[NSString stringWithFormat:@"%.2f 秒",holdDur]
+                                            min:.1 max:1.0 value:holdDur tag:114
+                                     continuous:YES releaseAction:NULL];
+    UIView *card=FMCreateGroupedCard(@[row],16);
+    if(card) [s addArrangedSubview:card];
+}
 - (void)settingSlider:(UIStackView*)s title:(NSString*)title key:(NSString*)key min:(float)min max:(float)max def:(float)def tag:(NSInteger)tag {
     CGFloat current=FloatPref(key,def);
     NSString *text=(max<=1.01)?[NSString stringWithFormat:@"%ld%%",lround(current*100)]:[NSString stringWithFormat:@"%.0f",current];
@@ -5976,6 +5991,7 @@ static void FMDrawAppIcon(UIView *box,NSDictionary *app,CGFloat size,BOOL curren
     [self settingSwitch:s title:@"最近打开的 App 置顶"
                  key:@"recentAppsFirst" defaultValue:NO tag:20];
     [self settingHapticSlider:s];
+    [self settingHoldDurationSlider:s];
     [self settingSwitch:s title:@"切换前二次确认" key:@"confirm" defaultValue:YES tag:2];
     [self spacer:s size:10];
     [self diyPage:s];
@@ -6968,6 +6984,20 @@ static UIImage *FMCreateWinterSnowImage(FMSnowflakeStyle style) {
 }
 // The per-app bead opacity slider.
 - (void)sliderChanged:(UISlider*)slider {
+    if(slider.tag==114) {
+        CGFloat holdDur=round(Clamp(slider.value,.1,1.0)*20)/20; // 0.05s steps
+        slider.value=holdDur;
+        ((UILabel *)[slider.superview viewWithTag:LCOrbitSettingsSliderValueTag]).text=
+            [NSString stringWithFormat:@"%.2f 秒",holdDur];
+        slider.accessibilityValue=[NSString stringWithFormat:@"%.2f 秒",holdDur];
+        SetPref(@"orbHoldDuration",@(holdDur));
+        if(self.orb) {
+            for(UIGestureRecognizer *g in self.orb.gestureRecognizers) {
+                if([g isKindOfClass:UILongPressGestureRecognizer.class]) g.minimumPressDuration=holdDur;
+            }
+        }
+        return;
+    }
     if(slider.tag==113) {
         // Follow the thumb so the percent tracks it, but leave the write to release.
         CGFloat strength=round(Clamp(slider.value,0,1)*20)/20; // 5% steps keep the middle a real midpoint
