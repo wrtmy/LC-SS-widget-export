@@ -41,7 +41,7 @@
 
 // Semantic version is maintained here; the exact source commit is embedded
 // automatically by LCOrbit/Build/build.sh for reliable update comparison.
-#define FM_MENU_VERSION @"1.0.52"
+#define FM_MENU_VERSION @"1.0.53"
 #ifndef FM_BUILD_COMMIT
 #define FM_BUILD_COMMIT @"unknown"
 #endif
@@ -2965,16 +2965,16 @@ static NSInteger FMUpdateIntervalHours(void) {
     button.userInteractionEnabled=!self.isOpen;
     button.accessibilityElementsHidden=self.isOpen;
     button.accessibilityLabel=petForm?@"LC 桌面宠物":@"LC 悬浮菜单";
-    button.accessibilityHint=petForm?@"轻触展开菜单，拖动移动，贴边时按住探头，长按进入微珠设置":@"轻触展开，拖动移动，长按进入菜单设置";
+    button.accessibilityHint=petForm?@"轻触展开菜单，拖动移动，贴边时按住探头，长按进入微珠设置":@"轻触返回容器，拖动移动，长按打开切换窗口";
     button.accessibilityTraits=UIAccessibilityTraitButton;
     if(!petForm) [button addTarget:self action:@selector(wakeOrb) forControlEvents:UIControlEventTouchDown];
     if(petForm) {
         [button addTarget:self action:@selector(tapPet:event:) forControlEvents:UIControlEventTouchUpInside];
     } else if(BoolPref([@"override." stringByAppendingString:GuestID()],NO) &&
        BoolPref([@"doubleTap." stringByAppendingString:GuestID()],NO)) {
-        UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggle)];
+        UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapHome)];
         tap.numberOfTapsRequired=2;[button addGestureRecognizer:tap];
-    } else [button addTarget:self action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];
+    } else [button addTarget:self action:@selector(tapHome) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *hold=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(hold:)];
     hold.minimumPressDuration=.55;
     if(petForm) {
@@ -3029,8 +3029,16 @@ static NSInteger FMUpdateIntervalHours(void) {
     }
     if(gesture.state!=UIGestureRecognizerStateBegan) return;
     FMHaptic(UIImpactFeedbackStyleMedium,.55);
-    FMLog(@"settings-gesture",@"orb-long-press");
-    [self openSettings];
+    FMLog(@"switcher-gesture",@"orb-long-press");
+    [self openTaskSwitcher];
+}
+- (void)openTaskSwitcher {
+    if([self usesAdaptiveDrawer]) {
+        [self cancelOrbFade];
+        if([self presentAdaptiveDrawer]) FMHaptic(UIImpactFeedbackStyleRigid,.45);
+    } else {
+        [self toggle];
+    }
 }
 - (void)holdPanel:(UILongPressGestureRecognizer *)gesture {
     if(gesture.state!=UIGestureRecognizerStateBegan) return;
@@ -7366,6 +7374,10 @@ static BOOL sHasAttemptedAutoLaunch=NO;
     }
     [self refreshInventoryInBackground];
     return YES;
+}
+- (void)tapHome {
+    FMHaptic(UIImpactFeedbackStyleMedium,.55);
+    [self goHome];
 }
 - (void)goHome {
     SetPref(@"lastActiveAppKey",@"ui");
