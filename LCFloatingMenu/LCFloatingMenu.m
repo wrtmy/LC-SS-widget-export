@@ -41,7 +41,7 @@
 
 // Semantic version is maintained here; the exact source commit is embedded
 // automatically by LCOrbit/Build/build.sh for reliable update comparison.
-#define FM_MENU_VERSION @"1.0.53"
+#define FM_MENU_VERSION @"1.0.52a"
 #ifndef FM_BUILD_COMMIT
 #define FM_BUILD_COMMIT @"unknown"
 #endif
@@ -6993,7 +6993,7 @@ static UIImage *FMCreateWinterSnowImage(FMSnowflakeStyle style) {
         SetPref(@"orbHoldDuration",@(holdDur));
         if(self.orb) {
             for(UIGestureRecognizer *g in self.orb.gestureRecognizers) {
-                if([g isKindOfClass:UILongPressGestureRecognizer.class]) g.minimumPressDuration=holdDur;
+                if([g isKindOfClass:UILongPressGestureRecognizer.class]) ((UILongPressGestureRecognizer*)g).minimumPressDuration=holdDur;
             }
         }
         return;
